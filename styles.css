@@ -626,6 +626,26 @@ table.data-table input:focus {
   cursor: pointer;
 }
 
+.manual-bounds-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 14px;
+  background: #eff6ff;
+  border-bottom: 1px solid #bfdbfe;
+  font-size: 12px;
+}
+
+.manual-bounds-bar.hidden {
+  display: none;
+}
+
+.manual-bounds-bar .ctrl-item input[type="number"] {
+  width: 68px;
+  text-align: right;
+}
+
 .canvas-container {
   position: relative;
   width: 100%;

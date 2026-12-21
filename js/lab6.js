@@ -510,7 +510,7 @@
         yUnit: 'V',
         forceZeroX: false,
         forceZeroY: true,
-        guides: peakSer ? [{ x1: peakSer.x, y1: 0, x2: peakSer.x, y2: peakSer.y, color: '#dc2626', dash: [5, 4] }] : [],
+        guides: peakSer ? [{ x1: peakSer.x, y1: 'min', x2: peakSer.x, y2: peakSer.y, color: '#dc2626', dash: [5, 4] }] : [],
         specialPoints: peakSer ? [{ x: peakSer.x, y: peakSer.y, color: '#dc2626', label: `f_o = ${M.fmt(peakSer.x, 1)} Hz`, tooltipLabel: 'จุดสูงสุดเรโซแนนซ์อนุกรม (f_o)' }] : [],
         series: [{ name: 'V_R (อนุกรม)', points: p2Pts, mode: 'smooth', color: '#1d4ed8', shape: 'circle' }]
       });
@@ -549,7 +549,7 @@
         yUnit: 'V',
         forceZeroX: false,
         forceZeroY: true,
-        guides: dipPar ? [{ x1: dipPar.x, y1: 0, x2: dipPar.x, y2: dipPar.y, color: '#dc2626', dash: [5, 4] }] : [],
+        guides: dipPar ? [{ x1: dipPar.x, y1: 'min', x2: dipPar.x, y2: dipPar.y, color: '#dc2626', dash: [5, 4] }] : [],
         specialPoints: dipPar ? [{ x: dipPar.x, y: dipPar.y, color: '#dc2626', label: `f_o = ${M.fmt(dipPar.x, 1)} Hz`, tooltipLabel: 'จุดต่ำสุดเรโซแนนซ์ขนาน (f_o)', dy: -14 }] : [],
         series: [{ name: 'V_R (ขนาน)', points: p3Pts, mode: 'smooth', color: '#059669', shape: 'square' }]
       });

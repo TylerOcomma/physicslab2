@@ -381,8 +381,8 @@
       const g1Special = [];
       if (M.isNum(target63) && M.isNum(tauC_lin)) {
         g1Guides.push(
-          { x1: 0, y1: target63, x2: tauC_lin, y2: target63, color: '#dc2626', dash: [5, 4], label: `0.63 V_o = ${M.fmt(target63, 2)} V`, lx: 2, ly: target63 },
-          { x1: tauC_lin, y1: 0, x2: tauC_lin, y2: target63, color: '#dc2626', dash: [5, 4] }
+          { x1: 'min', y1: target63, x2: tauC_lin, y2: target63, color: '#dc2626', dash: [5, 4], label: `0.63 V_o = ${M.fmt(target63, 2)} V`, lx: 'min', ly: target63 },
+          { x1: tauC_lin, y1: 'min', x2: tauC_lin, y2: target63, color: '#dc2626', dash: [5, 4] }
         );
         g1Special.push({
           x: tauC_lin,
@@ -416,8 +416,8 @@
           { x: slC.B.x, y: slC.B.y, color: '#059669', label: `B (${M.fmt(slC.B.x, 1)}, ${M.fmt(slC.B.y, 2)})`, tooltipLabel: 'จุด B บนเส้น Best-fit', dx: -95, dy: -12 }
         );
         g2Guides.push(
-          { x1: slC.A.x, y1: 0.8, x2: slC.A.x, y2: slC.A.y, color: '#dc2626', dash: [4, 4] },
-          { x1: slC.B.x, y1: 0.8, x2: slC.B.x, y2: slC.B.y, color: '#059669', dash: [4, 4] }
+          { x1: slC.A.x, y1: 'min', x2: slC.A.x, y2: slC.A.y, color: '#dc2626', dash: [4, 4] },
+          { x1: slC.B.x, y1: 'min', x2: slC.B.x, y2: slC.B.y, color: '#059669', dash: [4, 4] }
         );
       }
       g2.render({
@@ -482,8 +482,8 @@
       const g3Special = [];
       if (M.isNum(target37) && M.isNum(tauD_lin)) {
         g3Guides.push(
-          { x1: 0, y1: target37, x2: tauD_lin, y2: target37, color: '#dc2626', dash: [5, 4], label: `0.37 V_o = ${M.fmt(target37, 2)} V`, lx: 2, ly: target37 },
-          { x1: tauD_lin, y1: 0, x2: tauD_lin, y2: target37, color: '#dc2626', dash: [5, 4] }
+          { x1: 'min', y1: target37, x2: tauD_lin, y2: target37, color: '#dc2626', dash: [5, 4], label: `0.37 V_o = ${M.fmt(target37, 2)} V`, lx: 'min', ly: target37 },
+          { x1: tauD_lin, y1: 'min', x2: tauD_lin, y2: target37, color: '#dc2626', dash: [5, 4] }
         );
         g3Special.push({
           x: tauD_lin,
@@ -517,8 +517,8 @@
           { x: slD.B.x, y: slD.B.y, color: '#059669', label: `B (${M.fmt(slD.B.x, 1)}, ${M.fmt(slD.B.y, 2)})`, tooltipLabel: 'จุด B บนเส้น Best-fit', dx: -95, dy: -12 }
         );
         g4Guides.push(
-          { x1: slD.A.x, y1: 0.8, x2: slD.A.x, y2: slD.A.y, color: '#dc2626', dash: [4, 4] },
-          { x1: slD.B.x, y1: 0.8, x2: slD.B.x, y2: slD.B.y, color: '#059669', dash: [4, 4] }
+          { x1: slD.A.x, y1: 'min', x2: slD.A.x, y2: slD.A.y, color: '#dc2626', dash: [4, 4] },
+          { x1: slD.B.x, y1: 'min', x2: slD.B.x, y2: slD.B.y, color: '#059669', dash: [4, 4] }
         );
       }
       g4.render({

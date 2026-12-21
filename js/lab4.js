@@ -625,8 +625,8 @@
 
         // Horizontal projections from I and F to Y-axis
         guides.push(
-          { x1: 0, y1: rf.Ti, x2: tFI, y2: rf.Ti, color: '#dc2626', dash: [3, 3] },
-          { x1: 0, y1: rf.Tf, x2: tFI, y2: rf.Tf, color: '#059669', dash: [3, 3] }
+          { x1: 'min', y1: rf.Ti, x2: tFI, y2: rf.Ti, color: '#dc2626', dash: [3, 3] },
+          { x1: 'min', y1: rf.Tf, x2: tFI, y2: rf.Tf, color: '#059669', dash: [3, 3] }
         );
 
         // Lower shaded polygon ΔBGI

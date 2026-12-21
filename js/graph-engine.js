@@ -33,6 +33,8 @@
     const showBreak = type === 'linear';
     const breakYDefault = opts.breakY || 'auto';
     const breakXDefault = opts.breakX || 'off';
+    const scaleModeDefault = opts.scaleMode || 'auto-fit';
+    const zeroOriginDefault = opts.zeroOrigin !== undefined ? opts.zeroOrigin : false;
 
     return `
       <div class="card graph-card" id="card-${id}">
@@ -44,6 +46,19 @@
         </div>
         <div class="graph-controls" id="ctrl-${id}">
           <label class="ctrl-item">
+            โหมดสเกล:
+            <select data-ctrl="scaleMode">
+              <option value="auto-fit" ${scaleModeDefault === 'auto-fit' ? 'selected' : ''}>Auto Fit (เต็มกราฟ)</option>
+              <option value="auto-nice" ${scaleModeDefault === 'auto-nice' ? 'selected' : ''}>Auto Nice (1, 2, 2.5, 5)</option>
+              <option value="manual" ${scaleModeDefault === 'manual' ? 'selected' : ''}>กำหนด Min/Max เอง</option>
+            </select>
+          </label>
+          ${type === 'linear' ? `
+          <label class="ctrl-item" title="บังคับให้แกนเริ่มจาก 0 หรือไม่">
+            <input type="checkbox" data-ctrl="zeroOrigin" ${zeroOriginDefault ? 'checked' : ''} />
+            เริ่มที่ 0
+          </label>` : ''}
+          <label class="ctrl-item">
             ช่องใหญ่ X:
             <input type="number" min="4" max="25" step="1" value="${majorX}" data-ctrl="majorX" />
           </label>
@@ -51,7 +66,7 @@
           <label class="ctrl-item">
             ช่องใหญ่ Y:
             <input type="number" min="4" max="25" step="1" value="${majorY}" data-ctrl="majorY" />
-          </label>` : `<span class="ctrl-item" style="color:#0f766e;">แกน Y: Semi-Log (0.8–10)</span>`}
+          </label>` : `<span class="ctrl-item" style="color:#0f766e;">แกน Y: Semi-Log</span>`}
           <label class="ctrl-item">
             ช่องย่อย:
             <select data-ctrl="minorPerMajor">
@@ -77,6 +92,15 @@
             </select>
           </label>` : ''}
         </div>
+        <div class="manual-bounds-bar hidden" id="manual-${id}">
+          <span style="font-weight:700;color:#1e40af;">กำหนดช่วงแกนเอง:</span>
+          <label class="ctrl-item">X min: <input type="number" step="any" data-manual="xMin" placeholder="Auto" /></label>
+          <label class="ctrl-item">X max: <input type="number" step="any" data-manual="xMax" placeholder="Auto" /></label>
+          <label class="ctrl-item">Y min${type === 'semilog' ? ' (>0)' : ''}: <input type="number" step="any" data-manual="yMin" placeholder="Auto" /></label>
+          <label class="ctrl-item">Y max: <input type="number" step="any" data-manual="yMax" placeholder="Auto" /></label>
+          <button type="button" class="btn btn-outline btn-sm" data-manual-action="fill">ดึงค่าจากข้อมูล</button>
+          <button type="button" class="btn btn-outline btn-sm" data-manual-action="clear">ล้าง</button>
+        </div>
         <div id="extra-${id}"></div>
         <div class="canvas-container">
           <canvas class="graph-canvas" id="canvas-${id}"></canvas>
@@ -101,14 +125,18 @@
       this.scaleEl = document.getElementById(`scale-${id}`);
       this.coordsEl = document.getElementById(`coords-${id}`);
       this.ctrlEl = document.getElementById(`ctrl-${id}`);
+      this.manualEl = document.getElementById(`manual-${id}`);
       this.tooltipEl = document.getElementById('graph-tooltip');
 
       this.config = {
+        scaleMode: opts.scaleMode || 'auto-fit', // 'auto-fit' | 'auto-nice' | 'manual'
+        zeroOrigin: opts.zeroOrigin !== undefined ? opts.zeroOrigin : false,
         majorX: opts.majorX || 10,
         majorY: opts.majorY || 10,
         minorPerMajor: opts.minorPerMajor || 10,
         breakX: opts.breakX || 'off',
-        breakY: opts.breakY || 'auto'
+        breakY: opts.breakY || 'auto',
+        manual: { xMin: '', xMax: '', yMin: '', yMax: '' }
       };
 
       this.lastData = null;
@@ -131,10 +159,51 @@
             if (Number.isFinite(val)) {
               this.config[key] = Math.max(4, Math.min(25, val));
             }
+          } else if (key === 'zeroOrigin') {
+            this.config.zeroOrigin = e.target.checked;
           } else {
             this.config[key] = e.target.value;
           }
+          if (key === 'scaleMode' && this.manualEl) {
+            this.manualEl.classList.toggle('hidden', this.config.scaleMode !== 'manual');
+          }
           if (this.lastData) this.render(this.lastData);
+        });
+      }
+
+      if (this.manualEl) {
+        this.manualEl.addEventListener('input', (e) => {
+          const mk = e.target.getAttribute('data-manual');
+          if (!mk) return;
+          this.config.manual[mk] = e.target.value;
+          if (this.lastData) this.render(this.lastData);
+        });
+
+        this.manualEl.addEventListener('click', (e) => {
+          const act = e.target.getAttribute('data-manual-action');
+          if (!act) return;
+          if (act === 'clear') {
+            this.config.manual = { xMin: '', xMax: '', yMin: '', yMax: '' };
+            this.manualEl.querySelectorAll('input[data-manual]').forEach((inp) => (inp.value = ''));
+            if (this.lastData) this.render(this.lastData);
+          } else if (act === 'fill' && this.axisX && this.axisY) {
+            const vals = {
+              xMin: Number((this.axisX.hasBreak ? this.axisX.firstMajorVal : this.axisX.min).toPrecision(4)),
+              xMax: Number(this.axisX.max.toPrecision(4)),
+              yMin: Number((this.axisY.isLog ? this.axisY.logMin : this.axisY.hasBreak ? this.axisY.firstMajorVal : this.axisY.min).toPrecision(4)),
+              yMax: Number((this.axisY.isLog ? this.axisY.logMax : this.axisY.max).toPrecision(4))
+            };
+            this.config.manual = {
+              xMin: String(vals.xMin),
+              xMax: String(vals.xMax),
+              yMin: String(vals.yMin),
+              yMax: String(vals.yMax)
+            };
+            this.manualEl.querySelectorAll('input[data-manual]').forEach((inp) => {
+              inp.value = this.config.manual[inp.getAttribute('data-manual')];
+            });
+            if (this.lastData) this.render(this.lastData);
+          }
         });
       }
 
@@ -190,6 +259,12 @@
     _computeScales(data) {
       const mX = this.config.majorX;
       const mY = this.config.majorY;
+      const mode = this.config.scaleMode || 'auto-fit';
+      const man = this.config.manual || {};
+      const uxMin = mode === 'manual' ? M.parseNum(man.xMin) : NaN;
+      const uxMax = mode === 'manual' ? M.parseNum(man.xMax) : NaN;
+      const uyMin = mode === 'manual' ? M.parseNum(man.yMin) : NaN;
+      const uyMax = mode === 'manual' ? M.parseNum(man.yMax) : NaN;
 
       if (this.type === 'phasor') {
         const vectors = data.vectors || [];
@@ -202,11 +277,26 @@
           minY = Math.min(minY, y0, y1);
           maxY = Math.max(maxY, y0, y1);
         }
+
+        if (mode === 'manual' && (M.isNum(uxMin) || M.isNum(uxMax) || M.isNum(uyMin) || M.isNum(uyMax))) {
+          const xLo = M.isNum(uxMin) ? uxMin : minX;
+          const xHi = M.isNum(uxMax) ? uxMax : maxX;
+          const yLo = M.isNum(uyMin) ? uyMin : minY;
+          const yHi = M.isNum(uyMax) ? uyMax : maxY;
+          const step = Number(Math.max((xHi - xLo) / mX, (yHi - yLo) / mY, 1e-6).toPrecision(5));
+          const cx = (xLo + xHi) / 2;
+          const cy = (yLo + yHi) / 2;
+          const halfX = (step * mX) / 2;
+          const halfY = (step * mY) / 2;
+          this.axisX = { min: cx - halfX, firstMajorVal: cx - halfX, max: cx + halfX, step, majors: mX, hasBreak: false, breakOffsetMajors: 0 };
+          this.axisY = { min: cy - halfY, firstMajorVal: cy - halfY, max: cy + halfY, step, majors: mY, hasBreak: false, breakOffsetMajors: 0 };
+          return;
+        }
+
         const spanX = Math.max(maxX - minX, 1);
         const spanY = Math.max(maxY - minY, 1);
-        // Same physical step per major grid on both axes (1:1 aspect ratio!)
-        const rawStep = Math.max((spanX * 1.18) / mX, (spanY * 1.18) / mY);
-        let step = M.niceStep(rawStep);
+        const rawStep = Math.max((spanX * 1.15) / mX, (spanY * 1.15) / mY);
+        let step = mode === 'auto-nice' ? M.niceStep(rawStep) : Number(rawStep.toPrecision(4));
 
         // Place origin on an integer major grid line
         let negX = Math.ceil(Math.max(0, -minX) / step);
@@ -215,14 +305,13 @@
         let posY = Math.ceil(Math.max(0, maxY) / step);
 
         while (negX + posX > mX || negY + posY > mY) {
-          step = M.niceStep(step * 1.05);
+          step = mode === 'auto-nice' ? M.niceStep(step * 1.05) : Number((step * 1.08).toPrecision(4));
           negX = Math.ceil(Math.max(0, -minX) / step);
           posX = Math.ceil(Math.max(0, maxX) / step);
           negY = Math.ceil(Math.max(0, -minY) / step);
           posY = Math.ceil(Math.max(0, maxY) / step);
         }
 
-        // Add slight left/bottom margin if room exists
         const extraX = mX - (negX + posX);
         const extraY = mY - (negY + posY);
         const originCol = negX + (minX < 0 ? Math.floor(extraX / 2) : Math.min(1, extraX));
@@ -262,7 +351,7 @@
         if (M.isNum(sp.x)) xs.push(sp.x);
         if (M.isNum(sp.y)) ys.push(sp.y);
       }
-      if (data.extraBounds) {
+      if (data.extraBounds && mode === 'auto-nice') {
         if (M.isNum(data.extraBounds.minX)) xs.push(data.extraBounds.minX);
         if (M.isNum(data.extraBounds.maxX)) xs.push(data.extraBounds.maxX);
         if (M.isNum(data.extraBounds.minY)) ys.push(data.extraBounds.minY);
@@ -274,23 +363,57 @@
       const minY = ys.length ? Math.min(...ys) : 0;
       const maxY = ys.length ? Math.max(...ys) : 10;
 
-      this.axisX = M.autoScaleAxis(minX, maxX, mX, {
-        forceZero: data.forceZeroX !== undefined ? data.forceZeroX : true,
-        breakMode: this.type === 'semilog' ? 'off' : this.config.breakX
-      });
+      // X axis
+      if (mode === 'manual' && (M.isNum(uxMin) || M.isNum(uxMax))) {
+        const autoX = M.autoFitAxis(minX, maxX, mX, { forceZero: this.config.zeroOrigin, breakMode: 'off' });
+        this.axisX = M.manualAxis(M.isNum(uxMin) ? uxMin : autoX.min, M.isNum(uxMax) ? uxMax : autoX.max, mX);
+      } else if (mode === 'auto-fit') {
+        this.axisX = M.autoFitAxis(minX, maxX, mX, {
+          forceZero: this.config.zeroOrigin,
+          breakMode: this.type === 'semilog' ? 'off' : this.config.breakX
+        });
+      } else {
+        this.axisX = M.autoScaleAxis(minX, maxX, mX, {
+          forceZero: this.config.zeroOrigin,
+          breakMode: this.type === 'semilog' ? 'off' : this.config.breakX
+        });
+      }
 
+      // Y axis
       if (this.type === 'semilog') {
+        let logMin = data.logMin || 0.8;
+        let logMax = data.logMax || 10;
+        if (mode === 'manual') {
+          if (M.isNum(uyMin) && uyMin > 0) logMin = uyMin;
+          if (M.isNum(uyMax) && uyMax > logMin) logMax = uyMax;
+        } else if (mode === 'auto-fit' && ys.length) {
+          const posYs = ys.filter((v) => v > 0);
+          if (posYs.length) {
+            const dMin = Math.min(...posYs);
+            const dMax = Math.max(...posYs);
+            logMin = Number(Math.max(1e-4, dMin * 0.85).toPrecision(3));
+            logMax = Number(Math.max(logMin * 1.5, dMax * 1.15).toPrecision(3));
+          }
+        }
         this.axisY = {
           isLog: true,
-          logMin: data.logMin || 0.8,
-          logMax: data.logMax || 10,
+          logMin,
+          logMax,
           majors: 10,
-          min: data.logMin || 0.8,
-          max: data.logMax || 10
+          min: logMin,
+          max: logMax
         };
+      } else if (mode === 'manual' && (M.isNum(uyMin) || M.isNum(uyMax))) {
+        const autoY = M.autoFitAxis(minY, maxY, mY, { forceZero: this.config.zeroOrigin, breakMode: 'off' });
+        this.axisY = M.manualAxis(M.isNum(uyMin) ? uyMin : autoY.min, M.isNum(uyMax) ? uyMax : autoY.max, mY);
+      } else if (mode === 'auto-fit') {
+        this.axisY = M.autoFitAxis(minY, maxY, mY, {
+          forceZero: this.config.zeroOrigin,
+          breakMode: this.config.breakY
+        });
       } else {
         this.axisY = M.autoScaleAxis(minY, maxY, mY, {
-          forceZero: data.forceZeroY !== undefined ? data.forceZeroY : false,
+          forceZero: this.config.zeroOrigin,
           breakMode: this.config.breakY
         });
       }
@@ -461,13 +584,33 @@
       }
     }
 
+    _getLogMajorTicks() {
+      const logMin = this.axisY.logMin;
+      const logMax = this.axisY.logMax;
+      const expLo = Math.floor(Math.log10(logMin));
+      const expHi = Math.ceil(Math.log10(logMax));
+      const ticks = [];
+      for (let e = expLo; e <= expHi; e++) {
+        const base = Math.pow(10, e);
+        for (let m = 1; m <= 9; m++) {
+          const val = Number((m * base).toPrecision(10));
+          if (val >= logMin * 0.9999 && val <= logMax * 1.0001) {
+            ticks.push(val);
+          }
+        }
+      }
+      if (!ticks.length || ticks[0] > logMin * 1.01) ticks.unshift(logMin);
+      if (ticks[ticks.length - 1] < logMax * 0.99) ticks.push(logMax);
+      return ticks;
+    }
+
     _drawSemiLogGridY(ctx) {
       const pr = this.plotRect;
       const logMin = this.axisY.logMin;
       const logMax = this.axisY.logMax;
 
       const drawHLine = (val, style, width) => {
-        if (val < logMin - 1e-9 || val > logMax + 1e-9) return;
+        if (val < logMin * 0.9999 || val > logMax * 1.0001) return;
         const py = this.valToPxY(val);
         ctx.beginPath();
         ctx.moveTo(pr.x, py);
@@ -477,25 +620,21 @@
         ctx.stroke();
       };
 
-      // Subdivisions for 0.8 to 1.0 (every 0.01)
-      for (let v = 80; v <= 100; v++) {
-        const val = v / 100;
-        const isMajor = v % 10 === 0;
-        const isMid = v % 5 === 0 && !isMajor;
-        drawHLine(val, isMajor ? PAPER.majorLine : isMid ? PAPER.midLine : PAPER.minorLine, isMajor ? 1.25 : isMid ? 0.85 : 0.5);
-      }
-      // Subdivisions for 1.0 to 2.0 (every 0.1, plus 0.05)
-      for (let v = 100; v <= 200; v += 5) {
-        const val = v / 100;
-        const isMajor = v % 100 === 0;
-        const isMid = v % 10 === 0 && !isMajor;
-        drawHLine(val, isMajor ? PAPER.majorLine : isMid ? PAPER.midLine : PAPER.minorLine, isMajor ? 1.3 : isMid ? 0.85 : 0.5);
-      }
-      // Subdivisions for 2.0 to 10.0 (every 0.2, major at integers)
-      for (let v = 20; v <= 100; v += 2) {
-        const val = v / 10;
-        const isMajor = v % 10 === 0;
-        drawHLine(val, isMajor ? PAPER.majorLine : PAPER.minorLine, isMajor ? 1.3 : 0.55);
+      const expLo = Math.floor(Math.log10(logMin));
+      const expHi = Math.ceil(Math.log10(logMax));
+      for (let e = expLo; e <= expHi; e++) {
+        const base = Math.pow(10, e);
+        for (let m = 1; m <= 9; m++) {
+          const majorVal = m * base;
+          const nextVal = (m + 1) * base;
+          drawHLine(majorVal, PAPER.majorLine, 1.3);
+          const subs = m === 1 ? 10 : 5;
+          for (let s = 1; s < subs; s++) {
+            const subVal = majorVal + ((nextVal - majorVal) * s) / subs;
+            const isMid = subs === 10 && s === 5;
+            drawHLine(subVal, isMid ? PAPER.midLine : PAPER.minorLine, isMid ? 0.85 : 0.5);
+          }
+        }
       }
     }
 
@@ -566,12 +705,14 @@
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
       if (this.axisY.isLog) {
-        const ticks = [0.8, 0.9, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        const ticks = this._getLogMajorTicks();
+        let lastPy = Infinity;
         for (const t of ticks) {
-          if (t < this.axisY.logMin - 1e-9 || t > this.axisY.logMax + 1e-9) continue;
           const py = this.valToPxY(t);
+          if (Math.abs(lastPy - py) < 12) continue;
           ctx.fillStyle = PAPER.text;
-          ctx.fillText(String(t), pr.x - 8, py);
+          ctx.fillText(M.fmt(t, 3), pr.x - 8, py);
+          lastPy = py;
         }
       } else {
         for (let i = 0; i <= this.axisY.majors; i++) {
@@ -674,22 +815,32 @@
       ctx.restore();
     }
 
+    _resolveCoord(v, axis) {
+      if (v === 'min') return axis.isLog ? axis.logMin : axis.min;
+      if (v === 'max') return axis.isLog ? axis.logMax : axis.max;
+      return v;
+    }
+
     _drawGuide(ctx, g) {
       ctx.save();
       ctx.strokeStyle = g.color || '#64748b';
       ctx.lineWidth = g.width || 1.4;
       if (g.dash) ctx.setLineDash(g.dash);
+      const x1 = this._resolveCoord(g.x1, this.axisX);
+      const y1 = this._resolveCoord(g.y1, this.axisY);
+      const x2 = this._resolveCoord(g.x2, this.axisX);
+      const y2 = this._resolveCoord(g.y2, this.axisY);
       ctx.beginPath();
-      ctx.moveTo(this.valToPxX(g.x1), this.valToPxY(g.y1));
-      ctx.lineTo(this.valToPxX(g.x2), this.valToPxY(g.y2));
+      ctx.moveTo(this.valToPxX(x1), this.valToPxY(y1));
+      ctx.lineTo(this.valToPxX(x2), this.valToPxY(y2));
       ctx.stroke();
 
       if (g.label) {
         ctx.setLineDash([]);
         ctx.font = '600 11px "IBM Plex Sans Thai", sans-serif';
         ctx.fillStyle = g.color || '#334155';
-        const lx = this.valToPxX(g.lx !== undefined ? g.lx : (g.x1 + g.x2) / 2);
-        const ly = this.valToPxY(g.ly !== undefined ? g.ly : (g.y1 + g.y2) / 2);
+        const lx = this.valToPxX(g.lx !== undefined ? this._resolveCoord(g.lx, this.axisX) : (x1 + x2) / 2);
+        const ly = this.valToPxY(g.ly !== undefined ? this._resolveCoord(g.ly, this.axisY) : (y1 + y2) / 2);
         ctx.fillText(g.label, lx + 5, ly - 5);
       }
       ctx.restore();

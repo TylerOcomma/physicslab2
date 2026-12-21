@@ -62,6 +62,91 @@
   }
 
   /**
+   * Tight auto-fit axis: fills ~92% of the graph paper with clean rounded bounds.
+   */
+  function autoFitAxis(minVal, maxVal, majorCount, opts = {}) {
+    const majors = Math.max(2, Math.round(majorCount || 10));
+    const forceZero = opts.forceZero !== undefined ? opts.forceZero : false;
+    const breakMode = opts.breakMode || 'off';
+
+    if (!isNum(minVal) || !isNum(maxVal)) {
+      return { min: 0, firstMajorVal: 0, max: majors, step: 1, majors, hasBreak: false, breakOffsetMajors: 0 };
+    }
+
+    if (minVal === maxVal) {
+      const pad = Math.abs(minVal) > 0 ? Math.abs(minVal) * 0.15 : 1;
+      minVal -= pad;
+      maxVal += pad;
+    }
+
+    const span = maxVal - minVal;
+    const pad = span * 0.06;
+
+    // Check break axis
+    const shouldAutoBreak = !forceZero && minVal > 0 && span > 0 && minVal / maxVal >= 0.35;
+    const useBreak = breakMode === 'on' ? minVal > 0 : breakMode === 'off' ? false : shouldAutoBreak;
+
+    if (useBreak) {
+      const usableMajors = Math.max(2, majors - 1);
+      const lo = Math.max(0, minVal - pad);
+      const hi = maxVal + pad;
+      const step = Number(((hi - lo) / usableMajors).toPrecision(4));
+      const firstMajorVal = Number(lo.toPrecision(4));
+      if (firstMajorVal <= 0) {
+        return autoFitAxis(minVal, maxVal, majors, { ...opts, breakMode: 'off' });
+      }
+      return {
+        min: firstMajorVal - step,
+        firstMajorVal,
+        max: Number((firstMajorVal + step * usableMajors).toPrecision(6)),
+        step,
+        majors,
+        hasBreak: true,
+        breakOffsetMajors: 1
+      };
+    }
+
+    let lo = forceZero ? Math.min(0, minVal) : minVal - pad;
+    if (forceZero && minVal >= 0) lo = 0;
+    else if (!forceZero && minVal >= 0 && lo < 0) lo = 0;
+
+    let hi = forceZero ? Math.max(0, maxVal + pad) : maxVal + pad;
+    if (hi <= lo) hi = lo + 1;
+
+    const step = Number(((hi - lo) / majors).toPrecision(4));
+    const cleanLo = Number(lo.toPrecision(5));
+    return {
+      min: cleanLo,
+      firstMajorVal: cleanLo,
+      max: Number((cleanLo + step * majors).toPrecision(6)),
+      step,
+      majors,
+      hasBreak: false,
+      breakOffsetMajors: 0
+    };
+  }
+
+  /**
+   * Manual axis from explicit user min / max.
+   */
+  function manualAxis(userMin, userMax, majorCount) {
+    const majors = Math.max(2, Math.round(majorCount || 10));
+    let lo = isNum(userMin) ? userMin : 0;
+    let hi = isNum(userMax) ? userMax : lo + majors;
+    if (hi <= lo) hi = lo + 1;
+    const step = Number(((hi - lo) / majors).toPrecision(6));
+    return {
+      min: lo,
+      firstMajorVal: lo,
+      max: hi,
+      step,
+      majors,
+      hasBreak: false,
+      breakOffsetMajors: 0
+    };
+  }
+
+  /**
    * Auto-scale a linear axis onto `majorCount` major grid divisions.
    * Supports Break Axis when minVal is far from 0.
    */
@@ -197,11 +282,23 @@
 
     if (axis.isLog) {
       if (val <= 0) return 'นอกช่วงล็อก (≤ 0)';
-      if (val < axis.logMin || val > axis.logMax) {
-        return `นอกช่วง (${axis.logMin}–${axis.logMax})`;
+      if (val < axis.logMin - 1e-9 || val > axis.logMax + 1e-9) {
+        return `นอกช่วง (${fmt(axis.logMin, 3)}–${fmt(axis.logMax, 3)})`;
       }
-      // Identify which major log line the value sits between
-      const ticks = [0.8, 0.9, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+      // Dynamically find surrounding major log ticks across any decade
+      const expLo = Math.floor(Math.log10(axis.logMin));
+      const expHi = Math.ceil(Math.log10(axis.logMax));
+      const ticks = [];
+      for (let e = expLo; e <= expHi; e++) {
+        const base = Math.pow(10, e);
+        for (let m = 1; m <= 9; m++) {
+          const t = Number((m * base).toPrecision(10));
+          if (t >= axis.logMin * 0.999 && t <= axis.logMax * 1.001) ticks.push(t);
+        }
+      }
+      if (!ticks.length || ticks[0] > axis.logMin * 1.001) ticks.unshift(axis.logMin);
+      if (ticks[ticks.length - 1] < axis.logMax * 0.999) ticks.push(axis.logMax);
+
       let loTick = ticks[0];
       let hiTick = ticks[ticks.length - 1];
       for (let i = 0; i < ticks.length - 1; i++) {
@@ -211,12 +308,12 @@
           break;
         }
       }
-      const subCount = loTick < 1 ? 10 : loTick < 2 ? 10 : loTick < 5 ? 5 : 5;
-      const subStep = (hiTick - loTick) / subCount;
+      const subCount = (hiTick - loTick) > 0 ? 10 : 10;
+      const subStep = (hiTick - loTick) / subCount || 1;
       const subIdx = (val - loTick) / subStep;
       const pct = ((Math.log10(val) - Math.log10(axis.logMin)) /
         (Math.log10(axis.logMax) - Math.log10(axis.logMin))) * 100;
-      return `เส้น ${loTick} + ${subIdx.toFixed(1)}/${subCount} ช่องย่อย (${pct.toFixed(1)}% ความสูงแกน)`;
+      return `เส้น ${fmt(loTick, 3)} + ${subIdx.toFixed(1)}/${subCount} ช่องย่อย (${pct.toFixed(1)}% ความสูงแกน)`;
     }
 
     const majorPos = valueToMajorPos(val, axis);
@@ -440,6 +537,8 @@
     percentError,
     percentDiff,
     niceStep,
+    autoFitAxis,
+    manualAxis,
     autoScaleAxis,
     valueToMajorPos,
     majorPosToValue,
